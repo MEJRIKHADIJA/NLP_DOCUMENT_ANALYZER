@@ -1,0 +1,7 @@
+spacy
+pytextrank
+sentence-transformers
+transformers
+torch
+scikit-learn
+flask

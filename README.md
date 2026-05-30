@@ -43,6 +43,12 @@ python web.py
 
 Then open the local address shown in the terminal, usually `http://127.0.0.1:5000`.
 
+In the web UI, use the separate buttons to run only one task at a time:
+
+- Run Chunking
+- Run NER
+- Run Summary
+
 ## Notes
 
 - Sentence chunking uses SpaCy sentence boundaries.

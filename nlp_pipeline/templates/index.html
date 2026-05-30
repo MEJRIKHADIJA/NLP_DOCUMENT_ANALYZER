@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NLP Document Analyzer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">NLP Pipeline</p>
+        <h1>Document Analyzer</h1>
+        <p class="subtitle">Chunk text, extract named entities, and generate summaries in one clean Flask interface.</p>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel controls-panel">
+        <div class="panel-title">
+          <h2>Controls</h2>
+          <p>Select the text source and the analysis strategy.</p>
+        </div>
+
+        <form method="post" class="controls-form">
+          <div class="control-group">
+            <label>Text Source</label>
+            <div class="toggle-row">
+              <label class="toggle-pill">
+                <input type="radio" name="text_mode" value="sample" {% if selected_text_mode != 'custom' %}checked{% endif %}>
+                <span>Sample Text</span>
+              </label>
+              <label class="toggle-pill">
+                <input type="radio" name="text_mode" value="custom" {% if selected_text_mode == 'custom' %}checked{% endif %}>
+                <span>Custom Text</span>
+              </label>
+            </div>
+            <textarea name="text_content" rows="10" spellcheck="false">{{ submitted_text }}</textarea>
+          </div>
+
+          <div class="two-column">
+            <div class="control-group">
+              <label for="chunk_strategy">Chunking Strategy</label>
+              <select name="chunk_strategy" id="chunk_strategy">
+                <option value="sentence" {% if chunk_strategy == 'sentence' %}selected{% endif %}>Sentence Splitting (SpaCy)</option>
+                <option value="semantic" {% if chunk_strategy == 'semantic' %}selected{% endif %}>Semantic Chunking (KMeans)</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <label for="cluster_count">Semantic Clusters</label>
+              <input type="number" id="cluster_count" name="cluster_count" min="1" value="{{ cluster_count }}">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="summary_strategy">Summarization Method</label>
+            <select name="summary_strategy" id="summary_strategy">
+              <option value="extractive" {% if summary_strategy == 'extractive' %}selected{% endif %}>Extractive Summarization (TextRank)</option>
+              <option value="abstractive" {% if summary_strategy == 'abstractive' %}selected{% endif %}>Abstractive Summarization (PEGASUS)</option>
+            </select>
+          </div>
+
+          <div class="action-row">
+            <button type="submit" name="action" value="chunking" class="primary-btn">Run Chunking</button>
+            <button type="submit" name="action" value="ner" class="secondary-btn">Run NER</button>
+            <button type="submit" name="action" value="summary" class="secondary-btn">Run Summary</button>
+          </div>
+        </form>
+      </section>
+
+      {% if result %}
+      <section class="result-grid">
+        {% if action == 'chunking' and result.chunks %}
+        <article class="panel result-card">
+          <div class="panel-title">
+            <h2>Chunks</h2>
+            <p>{{ result.chunk_label }} produced {{ result.chunks|length }} chunks.</p>
+          </div>
+          <div class="chunk-list">
+            {% for chunk in result.chunks %}
+            <div class="chunk-item">
+              <div class="chunk-badge">{{ loop.index }}</div>
+              <p>{{ chunk }}</p>
+            </div>
+            {% endfor %}
+          </div>
+        </article>
+        {% endif %}
+
+        {% if action == 'ner' and result.entities %}
+        <article class="panel result-card wide-card">
+          <div class="panel-title">
+            <h2>Extracted Facts</h2>
+            <p>Named entities grouped into a structured table.</p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Values</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for category, values in result.entities.items() %}
+                <tr>
+                  <td>{{ category }}</td>
+                  <td>{{ values|join(', ') if values else 'None' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel result-card wide-card">
+          <div class="panel-title">
+            <h2>NER Visualization</h2>
+            <p>Highlight view rendered with SpaCy displacy.</p>
+          </div>
+          {% if result.ner_html %}
+          <div class="ner-box">
+            {{ result.ner_html|safe }}
+          </div>
+          {% else %}
+          <div class="empty-state">NER visualization is unavailable because the SpaCy model or renderer could not be loaded.</div>
+          {% endif %}
+        </article>
+        {% endif %}
+
+        {% if action == 'summary' and result.summary %}
+        <article class="panel result-card accent-card">
+          <div class="panel-title">
+            {% if result.summary_label == 'Extractive' %}
+            <h2>Extractive Summary (TextRank)</h2>
+            <p>Selects the most important existing sentences.</p>
+            {% else %}
+            <h2>Abstractive Summary (PEGASUS-style)</h2>
+            <p>Generates brand new sentences.</p>
+            {% endif %}
+          </div>
+          <div class="metric-row">
+            <div class="metric">
+              <span>Original Length</span>
+              <strong>{{ result.original_len }}</strong>
+            </div>
+            <div class="metric">
+              <span>Summary Length</span>
+              <strong>{{ result.summary_len }}</strong>
+            </div>
+            <div class="metric">
+              <span>Compression</span>
+              <strong>{{ "%.2f"|format(result.compression) }}%</strong>
+            </div>
+          </div>
+          {% if result.summary_label == 'Extractive' %}
+          <div class="summary-lead">Selected sentences:</div>
+          {% else %}
+          <div class="summary-lead">Generated summary:</div>
+          {% endif %}
+          <div class="summary-box">{{ result.summary }}</div>
+        </article>
+        {% endif %}
+      </section>
+      {% endif %}
+    </main>
+  </div>
+</body>
+</html>
